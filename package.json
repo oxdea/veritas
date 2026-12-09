@@ -1,0 +1,1 @@
+{"dependencies":{"genlayer-js":"^2.2.0"},"description":"Veritas — on-chain AI fact checker: an Intelligent Contract for GenLayer that verifies claims against a cited source and tracks a credibility score for every claimant.","license":"MIT","name":"veritas","scripts":{"deploy:studionet":"node deploy/deploy-studionet.mjs"},"type":"module","version":"1.0.0"}
