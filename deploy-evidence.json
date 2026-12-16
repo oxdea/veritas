@@ -1,0 +1,26 @@
+{
+  "network": "studionet",
+  "deployer": "0x851deAAAC71F3235F7d7Ad8E149E16cD2940DA9a",
+  "contractAddress": "0xa9bCf9aa9C16EFaE8d32BD39E1b1f720A15386b6",
+  "deployTx": "0x7411ac332ce2e28e009246e2d2c2c1b20786a366238d360212385fddb900fde8",
+  "submitTx": "0x2aedc172233d1500f23a1c2ab552dacc0954eb374f6d4b5f3262c623d4b73974",
+  "verifyTx": "0xb2226d6a884623036142d6e64762b196bdccdcbc99ce01d6d8fe2b4999742ace",
+  "claimId": "claim_0",
+  "claim": {
+    "author": "0x851deAAAC71F3235F7d7Ad8E149E16cD2940DA9a",
+    "confidence": 96,
+    "evidence": "GenLayer uses decentralized AI-validator consensus to resolve contracts that require judgment, not just code. Intelligent Contracts interpret language, process unstructured data, and pull live web inp",
+    "id": "claim_0",
+    "source_url": "https://docs.genlayer.com/",
+    "status": "supported",
+    "text": "GenLayer intelligent contracts can access live web data and reach consensus on non-deterministic outcomes."
+  },
+  "credibility": {
+    "author": "0x851deAAAC71F3235F7d7Ad8E149E16cD2940DA9a",
+    "credibility_score": 100,
+    "refuted": 0,
+    "supported": 1,
+    "total_verified": 1
+  },
+  "at": "2026-12-16T00:22:47.371Z"
+}

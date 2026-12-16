@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Veritas — On-chain AI Fact Checker</title>
+<meta name="description" content="Submit a claim with its source. GenLayer validators fetch the page, judge the claim, and record a verdict with evidence and a public credibility score." />
+<link rel="stylesheet" href="styles.css" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%230e1420'/%3E%3Cpath d='M9 16.5 14 21 23 10' stroke='%23d4a94e' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M9 16.5 14 21 23 10" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <div>
+      <strong>Veritas</strong>
+      <span>on-chain AI fact checker</span>
+    </div>
+  </div>
+  <div class="top-actions">
+    <span id="modeBadge" class="badge badge-demo">DEMO MODE</span>
+    <button id="connectBtn" class="btn btn-ghost" type="button">Connect wallet</button>
+  </div>
+</header>
+
+<main>
+  <section class="hero">
+    <h1>Claims with receipts.</h1>
+    <p>Submit a claim and the source that should back it up. Every GenLayer validator
+       independently fetches the page and judges it — <em>supported</em>, <em>refuted</em>,
+       or <em>insufficient</em> — with an evidence quote, a confidence score, and a public
+       credibility record for the claimant.</p>
+    <div id="demoBanner" class="banner" hidden>
+      <strong>Demo mode.</strong> No contract address is configured yet, so the transaction
+      lifecycle below is simulated in your browser and nothing is written on-chain.
+      Set <code>CONTRACT_ADDRESS</code> in <code>config.js</code> after deploying to go live.
+    </div>
+  </section>
+
+  <section class="grid">
+    <div class="card">
+      <h2>1 · Submit a claim</h2>
+      <form id="claimForm" novalidate>
+        <label for="claimText">Claim <span class="hint">10–500 characters</span></label>
+        <textarea id="claimText" rows="3" maxlength="500" placeholder="e.g. GenLayer's Clarke testnet is the mainnet release candidate."></textarea>
+        <div class="counter"><span id="claimCount">0</span>/500</div>
+
+        <label for="sourceUrl">Source URL <span class="hint">the page that should prove it</span></label>
+        <input id="sourceUrl" type="url" maxlength="500" placeholder="https://…" />
+
+        <div class="presets">
+          <span>Try a demo claim:</span>
+          <button type="button" class="chip" data-preset="supported">Supported</button>
+          <button type="button" class="chip" data-preset="refuted">Refuted</button>
+          <button type="button" class="chip" data-preset="insufficient">Insufficient</button>
+        </div>
+
+        <p id="formError" class="error" role="alert" hidden></p>
+        <button id="submitBtn" class="btn btn-primary" type="submit">Submit &amp; verify claim</button>
+      </form>
+
+      <ol id="lifecycle" class="lifecycle" aria-live="polite">
+        <li data-step="submit"><span class="dot"></span><div><strong>Submit claim</strong><small>submit_claim(text, source_url)</small></div><span class="state">idle</span></li>
+        <li data-step="verify"><span class="dot"></span><div><strong>Validator consensus</strong><small>verify_claim(claim_id) — fetch source, judge, strict-eq agree</small></div><span class="state">idle</span></li>
+        <li data-step="verdict"><span class="dot"></span><div><strong>Read verdict</strong><small>get_claim(claim_id) + get_credibility(author)</small></div><span class="state">idle</span></li>
+      </ol>
+      <div id="txLog" class="txlog"></div>
+    </div>
+
+    <div class="card" id="verdictCard">
+      <h2>2 · Verdict</h2>
+      <div id="verdictEmpty" class="empty">No verdict yet. Submit a claim and the validators' decision will appear here.</div>
+      <div id="verdictBody" hidden>
+        <div class="verdict-head">
+          <span id="verdictPill" class="pill">pending</span>
+          <span id="verdictId" class="mono muted"></span>
+        </div>
+        <p id="verdictClaim" class="verdict-claim"></p>
+        <blockquote id="verdictEvidence" class="evidence"></blockquote>
+        <div class="meter-row">
+          <span>Confidence</span>
+          <div class="meter"><div id="confidenceBar"></div></div>
+          <strong id="confidenceVal">–</strong>
+        </div>
+        <dl class="meta">
+          <div><dt>Author</dt><dd id="verdictAuthor" class="mono">–</dd></div>
+          <div><dt>Source</dt><dd><a id="verdictSource" href="#" target="_blank" rel="noopener noreferrer">–</a></dd></div>
+          <div><dt>Credibility</dt><dd id="verdictCred">–</dd></div>
+        </dl>
+      </div>
+
+      <hr />
+      <h3>Look up</h3>
+      <form id="lookupForm" class="lookup">
+        <input id="lookupId" type="text" placeholder="claim_0" aria-label="Claim ID" />
+        <button class="btn btn-ghost" type="submit">Get claim</button>
+      </form>
+      <form id="credForm" class="lookup">
+        <input id="credAddr" type="text" placeholder="0x author address" aria-label="Author address" />
+        <button class="btn btn-ghost" type="submit">Credibility</button>
+      </form>
+      <p id="lookupResult" class="lookup-result" aria-live="polite"></p>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Recent claims</h2>
+    <div id="recentList" class="recent"><p class="muted">Loading…</p></div>
+  </section>
+
+  <section class="how">
+    <h2>How it works</h2>
+    <div class="steps">
+      <div><strong>Submit</strong><p>A claim (10–500 chars) plus an http(s) source URL is stored on-chain by <code>submit_claim</code>.</p></div>
+      <div><strong>Verify</strong><p>On <code>verify_claim</code>, each validator fetches the source page and asks an LLM to judge it. Claim and page are untrusted data — smuggled instructions are ignored.</p></div>
+      <div><strong>Agree</strong><p>Validators must agree on the exact verdict JSON (strict equality), so one dishonest model cannot force a result.</p></div>
+      <div><strong>Score</strong><p>Supported vs refuted claims accumulate into the author's on-chain credibility score (0–100).</p></div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <span>Veritas · Intelligent Contract on GenLayer · built by Dea</span>
+  <a href="https://github.com/oxdea/veritas" target="_blank" rel="noopener noreferrer">github.com/oxdea/veritas</a>
+</footer>
+
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

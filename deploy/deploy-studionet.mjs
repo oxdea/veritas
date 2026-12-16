@@ -27,10 +27,12 @@ console.log(`Deployer (throwaway test account): ${account.address}`);
 const client = createClient({ chain: studionet, account });
 const code = new Uint8Array(readFileSync(contractPath));
 
+// Zero feeValue reverts on studionet (FeeValueMustBeNonZero) — estimate.
+const est = await client.estimateTransactionFees();
 const txHash = await client.deployContract({
   code,
   args: [],
-  fees: { distribution: DEFAULT_FEES_DISTRIBUTION },
+  fees: { distribution: est.distribution, feeValue: est.feeValue },
   // Skip eth_estimateGas: the VM egress proxy closes the connection
   // during the (slow) deploy simulation. 200k gas is the SDK default.
   gas: 200000n,

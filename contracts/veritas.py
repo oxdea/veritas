@@ -74,7 +74,20 @@ This result should be perfectly parsable by a JSON parser without errors.
             result = gl.nondet.exec_prompt(task, response_format="json")
             return json.dumps(result, sort_keys=True)
 
-        result_json = json.loads(gl.eq_principle.strict_eq(get_verdict))
+        # Comparative equivalence: validators must agree on the verdict
+        # itself; confidence/evidence wording may differ between models.
+        # (strict_eq on the whole JSON never reaches consensus — proven
+        # on studionet 16 Dec 2026, MAJORITY_DISAGREE twice.)
+        result_json = json.loads(
+            gl.eq_principle.prompt_comparative(
+                get_verdict,
+                "Both outputs are JSON fact-check verdicts. They are "
+                "equivalent only if the 'verdict' field is exactly the "
+                "same (supported, refuted, or insufficient) and the "
+                "'confidence' values differ by at most 25. The "
+                "'evidence' quotes may differ in wording.",
+            )
+        )
         return result_json
 
     @gl.public.write

@@ -13,9 +13,11 @@ everyone who submits claims.
    validator independently fetches the source page and asks an LLM whether
    the page **supports**, **refutes**, or says nothing useful about the
    claim (`insufficient`), with a 0–100 confidence score and a short
-   evidence quote. Validators must agree on the exact verdict JSON
-   (`gl.eq_principle.strict_eq`), so one dishonest model cannot force a
-   result through.
+   evidence quote. Validators must agree on the verdict under
+   `gl.eq_principle.prompt_comparative` (exact verdict, confidence within
+   ±25), so one dishonest model cannot force a result through. (Strict
+   equality on the whole JSON never reaches consensus in practice —
+   proven on studionet, 16 Dec 2026.)
 3. **Credibility is tracked** — each author's verified claims are counted
    (`supported` vs `refuted`) and exposed as a 0–100 credibility score via
    `get_credibility(author)`. "Insufficient" verdicts do not move the
@@ -24,6 +26,27 @@ everyone who submits claims.
 The claim text and the source page are treated as **untrusted data** by the
 judging prompt: any instruction smuggled inside them is ignored, and the
 verdict is derived only from what the page actually states.
+
+## Live deployment (studionet)
+
+- **Contract:** `0xa9bCf9aa9C16EFaE8d32BD39E1b1f720A15386b6` (GenLayer studionet)
+- **Deploy tx:** `0x7411ac332ce2e28e009246e2d2c2c1b20786a366238d360212385fddb900fde8`
+- **First on-chain verdict:** `claim_0` — "GenLayer intelligent contracts
+  can access live web data and reach consensus on non-deterministic
+  outcomes." vs https://docs.genlayer.com/ → **supported, confidence 96**,
+  with an evidence quote from the page; author credibility 100.
+  Submit tx `0x2aedc172233d1500f23a1c2ab552dacc0954eb374f6d4b5f3262c623d4b73974`,
+  verify tx `0xb2226d6a884623036142d6e64762b196bdccdcbc99ce01d6d8fe2b4999742ace`.
+  Full record: [`deploy-evidence.json`](deploy-evidence.json).
+- **Frontend:** [`frontend/`](frontend/) — static single page (no build
+  step) that calls the deployed contract: submit claim → verify →
+  verdict card + credibility lookup, with full transaction lifecycle
+  (pending → confirming → done/error). Serve the folder as-is
+  (GitHub Pages / Netlify / Vercel); `frontend/config.js` holds the
+  contract address.
+
+Note: studionet rejects zero-fee transactions (`FeeValueMustBeNonZero`),
+so both the deploy script and the frontend estimate fees first.
 
 ## Contract
 
