@@ -175,11 +175,73 @@ async function liveWait(hash) {
   const { TransactionStatus } = await import(
     /* @vite-ignore */ (CFG.GENLAYER_JS_CDN || "https://esm.sh/genlayer-js@2.2.0") + "/types"
   ).catch(() => ({ TransactionStatus: null }));
-  await c.waitForTransactionReceipt({
+  return c.waitForTransactionReceipt({
     hash,
     ...(TransactionStatus ? { status: TransactionStatus.ACCEPTED } : {}),
     retries: 240, interval: 5000,
+    // Full receipt carries consensus_data.leader_receipt, whose result is
+    // the value submit_claim returned — the authoritative claim ID.
+    fullTransaction: true,
   });
+}
+
+// Extract the claim ID a successful submit_claim transaction returned.
+// The leader receipt result is base64: one status byte (0 = return)
+// followed by calldata-encoded return value. Some SDK paths pre-decode it
+// into {status: "return", payload: {readable: '"claim_N"'}} instead.
+// Never derive the ID from get_claim_count read before submitting: a
+// concurrent submission can take that ID first (reviewer finding,
+// 16 Dec 2026), and the UI would then verify someone else's claim.
+function claimIdFromReceipt(receipt) {
+  const receipts = receipt?.consensus_data?.leader_receipt;
+  const list = Array.isArray(receipts) ? receipts : receipts ? [receipts] : [];
+  for (const entry of list) {
+    const result = entry?.result;
+    const candidates = [];
+    if (typeof result === "string") {
+      candidates.push(result);
+      try {
+        const raw = Uint8Array.from(atob(result), (c) => c.charCodeAt(0));
+        const decode = client?.__sdk?.abi?.calldata?.decode;
+        if (raw[0] === 0 && decode) candidates.push(decode(raw.slice(1)));
+      } catch { /* not base64 calldata; try next candidate */ }
+    } else if (result && typeof result === "object") {
+      candidates.push(result.payload?.readable, result.readable, result.payload);
+    }
+    for (const candidate of candidates) {
+      if (typeof candidate !== "string") continue;
+      const trimmed = candidate.trim();
+      if (/^"?claim_\d+"?$/.test(trimmed)) return trimmed.replace(/"/g, "");
+    }
+  }
+  return null;
+}
+
+async function readClaim(id) {
+  return plain(await liveRead("get_claim", [id]));
+}
+
+// Fallback only if the receipt carries no decodable return value: find the
+// claim this wallet just stored by matching author + exact text + source
+// URL in post-submit state. Still never the pre-submit count.
+async function findOwnClaim(text, url) {
+  if (!walletAddress) return null;
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const count = Number(plain(await liveRead("get_claim_count", [])));
+    for (let i = count - 1; i >= 0 && i >= count - 50; i--) {
+      const id = "claim_" + i;
+      try {
+        const claim = await readClaim(id);
+        if (
+          String(claim.author).toLowerCase() === walletAddress.toLowerCase() &&
+          claim.text === text &&
+          claim.source_url === url
+        ) return id;
+      } catch { /* unreadable claim; keep scanning */ }
+    }
+    await sleep(2000);
+  }
+  return null;
 }
 async function liveRead(functionName, args) {
   const c = await getClient();
@@ -206,13 +268,40 @@ const api = {
       onTx && onTx("submit_claim (simulated)", null);
       return id;
     }
-    // Claim id is claim_<count before submit>; read it first so we can
-    // reference the claim after the write is accepted.
-    const count = Number(plain(await liveRead("get_claim_count", [])));
     const hash = await liveWrite("submit_claim", [text, url]);
     onTx && onTx("submit_claim tx", hash);
-    await liveWait(hash);
-    return "claim_" + count;
+    const receipt = await liveWait(hash);
+    // Use the claim ID assigned by the successful submit transaction
+    // itself. Reading get_claim_count before submitting races with other
+    // authors: their claim can take that ID, and this UI would verify
+    // and display their claim while ours stays pending.
+    const claimId = claimIdFromReceipt(receipt) || (await findOwnClaim(text, url));
+    if (!claimId) {
+      throw new Error(
+        "Submit was accepted but its claim ID could not be read from the " +
+        "transaction receipt. Not verifying any other claim."
+      );
+    }
+    // Final guard before verify_claim: the claim must be this wallet's,
+    // with the exact text and source just submitted.
+    let claim = null;
+    for (let attempt = 0; attempt < 5 && !claim; attempt++) {
+      try { claim = await readClaim(claimId); }
+      catch { await sleep(2000); }
+    }
+    if (
+      !claim ||
+      (walletAddress &&
+        String(claim.author).toLowerCase() !== walletAddress.toLowerCase()) ||
+      claim.text !== text ||
+      claim.source_url !== url
+    ) {
+      throw new Error(
+        "Claim ID from the submit transaction does not match this wallet's " +
+        "submitted claim. Not verifying it."
+      );
+    }
+    return claimId;
   },
   async verifyClaim(id, onTx) {
     if (!LIVE) {
